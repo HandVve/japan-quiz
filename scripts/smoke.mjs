@@ -8,6 +8,15 @@ const CHROME =
 const OUT = path.resolve('screenshots');
 fs.mkdirSync(OUT, { recursive: true });
 
+// 从当前 pack.json 推出与数据相关的期望值（换词库后不用改死数字）
+const PACK = JSON.parse(fs.readFileSync(path.resolve('src/data/pack.json'), 'utf8'));
+const FIRST_CATEGORY = PACK.categories[0];
+const FIRST_CATEGORY_NAME = FIRST_CATEGORY.name;
+const FIRST_CATEGORY_WORDS = PACK.words.filter((w) =>
+  (w.categories ?? []).includes(FIRST_CATEGORY.id),
+).length;
+const BASE_WORDS = PACK.words.length;
+
 const errors = [];
 const browser = await chromium.launch({ executablePath: CHROME, headless: true });
 const context = await browser.newContext({
@@ -126,7 +135,9 @@ await page.reload({ waitUntil: 'networkidle' });
 await page.getByRole('heading', { name: '刷题' }).waitFor();
 const statsText = await page.locator('.head-stats').innerText();
 console.log('after reload stats:', statsText.replace(/\s+/g, ' '));
-if (!statsText.includes('21')) throw new Error(`expected 21 words after reload, got: ${statsText}`);
+if (!statsText.includes(String(BASE_WORDS + 1))) {
+  throw new Error(`expected ${BASE_WORDS + 1} words after reload, got: ${statsText}`);
+}
 
 // ---------- PWA：Service Worker + 离线 ----------
 const swState = await page.evaluate(async () => {
@@ -197,7 +208,7 @@ console.log('big rows after master:', bigRowsAfterMaster);
 // 词库 → 分类 → 已牢记 子视图
 await page.getByRole('button', { name: '词库', exact: true }).click();
 await page.getByRole('heading', { name: '词库' }).waitFor();
-await page.locator('.filter-scroll').getByRole('tab', { name: /示例 · 日常问候/ }).click();
+await page.locator('.filter-scroll').getByRole('tab', { name: new RegExp(FIRST_CATEGORY_NAME) }).click();
 await page.waitForTimeout(120);
 await page.locator('.status-tabs').getByRole('tab', { name: /已牢记/ }).click();
 await page.locator('.word-card').first().waitFor();
@@ -220,7 +231,9 @@ if (masteredAfterRestore !== 0) {
 }
 await page.locator('.status-tabs').getByRole('tab', { name: /学习中/ }).click();
 const activeCards = await page.locator('.word-card').count();
-if (activeCards !== 20) throw new Error(`expected 20 active cards, got ${activeCards}`);
+if (activeCards !== FIRST_CATEGORY_WORDS) {
+  throw new Error(`expected ${FIRST_CATEGORY_WORDS} active cards, got ${activeCards}`);
+}
 console.log('restore learning ok');
 
 // ---------- 刷题页：听发音 + 已牢记跳过 ----------
@@ -240,7 +253,7 @@ await page.getByRole('heading', { name: '日语刷题' }).waitFor();
 
 await page.getByRole('button', { name: '词库', exact: true }).click();
 await page.getByRole('heading', { name: '词库' }).waitFor();
-await page.locator('.filter-scroll').getByRole('tab', { name: /示例 · 日常问候/ }).click();
+await page.locator('.filter-scroll').getByRole('tab', { name: new RegExp(FIRST_CATEGORY_NAME) }).click();
 await page.waitForTimeout(120);
 await page.locator('.status-tabs').getByRole('tab', { name: /已牢记/ }).click();
 await page.waitForTimeout(150);

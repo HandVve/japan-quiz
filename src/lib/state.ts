@@ -20,6 +20,40 @@ export function mergePack(state: AppState, pack: Pack): AppState {
   const next = structuredClone(state);
   next.packVersion = pack.version;
 
+  // 新版本词库不再包含的内置词/内置课程分类，从本地清掉。
+  // 用户自己添加的词、自己建的分类、以及日期分类都保留。
+  const packWordIds = new Set(pack.words.map((w) => w.id));
+  const packCategoryIds = new Set(pack.categories.map((c) => c.id));
+  const removedPackWords = new Set(
+    next.words.filter((w) => w.builtin && !packWordIds.has(w.id)).map((w) => w.id),
+  );
+  const removedPackCategories = new Set(
+    next.categories.filter((c) => c.builtin && !packCategoryIds.has(c.id)).map((c) => c.id),
+  );
+
+  if (removedPackWords.size > 0) {
+    next.words = next.words.filter((w) => !removedPackWords.has(w.id));
+    for (const catId of Object.keys(next.tempWrong)) {
+      for (const id of removedPackWords) delete next.tempWrong[catId][id];
+      if (Object.keys(next.tempWrong[catId]).length === 0) delete next.tempWrong[catId];
+    }
+    for (const id of removedPackWords) delete next.bigWrong[id];
+  }
+  if (removedPackCategories.size > 0) {
+    next.categories = next.categories.filter((c) => !removedPackCategories.has(c.id));
+    for (const w of next.words) {
+      w.categories = w.categories.filter((c) => !removedPackCategories.has(c));
+    }
+    for (const id of removedPackCategories) delete next.tempWrong[id];
+  }
+  if (next.session) {
+    const scope = next.session.scope;
+    const scopeGone =
+      scope.kind !== 'bigWrong' && removedPackCategories.has(scope.categoryId);
+    const questionGone = next.session.questions.some((q) => removedPackWords.has(q.wordId));
+    if (scopeGone || questionGone) next.session = null;
+  }
+
   for (const pc of pack.categories) {
     if (!next.categories.some((c) => c.id === pc.id)) {
       next.categories.push({

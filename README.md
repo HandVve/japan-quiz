@@ -6,12 +6,14 @@
 
 - 第一版功能已完成并通过测试，**已部署公网**：**https://handvve.github.io/japan-quiz/**（GitHub Pages，公开仓库 `HandVve/japan-quiz`）。仓库结构（2026-12-18 起）：`main` = 源码，`gh-pages` = 构建产物，Pages 从 `gh-pages` 分支根目录发布。本机预览 `http://127.0.0.1:4173/`（`pnpm preview`）。
 - 2026-12-18 线上验证：index / sw.js / manifest / JS 均 200 且为最新构建；用 `APP_URL=https://handvve.github.io/japan-quiz/` 对线上跑完整 `smoke.mjs`（含 SW 接管、离线重载、已牢记/单条移出/选项注解等）通过。
-- 2026-12-18 追加：已牢记（全局，可跳过/可恢复）、错题单条移出与撤销提示、词库按分类的「学习中 / 已牢记」子页签、答题前「听发音」（日→中）、错误选项对应词注解与折叠展开。31 个单测 + 扩展冒烟通过。
+- 2026-12-18 追加：已牢记（全局，可跳过/可恢复）、错题单条移出与撤销提示、词库按分类的「学习中 / 已牢记」子页签、答题前「听发音」（日→中）、错误选项对应词注解与折叠展开。33 个单测 + 扩展冒烟通过。
 - 2026-12-18 动效版：界面转场、换题入场与选项错峰、答对卡片弹动/进度条回弹、底部导航跳动、结算分数滚动与全对纸屑；原创 SVG 暹罗猫小助手（首页/答题卡/结算，idle/happy/gentle）；设置里新增「界面动效」开关并尊重系统「减弱动态效果」。`smoke.mjs` 与 `smoke-perfect.mjs` 均通过。
 - 吉祥物没直接用用户发来的蓝发鲸鱼娘图片（可能是他人作品/版权不明），改为原创暹罗猫 SVG；如果用户想要鲸鱼娘，需要她自己提供有使用权的素材或接受做一只通用小鲸鱼。
-- 词库：示例数据是 **20 条日常问候语**（`src/data/pack.json`，标注“示例”，不是教材词库）；20 条都带了手写示例 tips（正式教材词库再用 DeepSeek 批量生成）。
-- 真实词库等用户提供《新版中日交流标准日本语》初级上册「生词表」照片后替换。
-- AI 总结目前是占位卡片（临时错题本 / 总错题本各一处）；tips 生成脚本已就绪。DeepSeek key 已由用户放入 `japan/.secrets/deepseek_key.txt`（35 字节、sk- 开头，不进 git/前端），并已用 `/models` 接口验证可用（200，返回 `deepseek-flash`、`deepseek-v4-pro`）；等真实词库到位再正式批量生成。
+- 词库（2026-12-18 更新）：**《新版中日交流标准日本语》初级上册 第1–7章，共 276 条生词**（`src/data/pack.json`，version `2026-12-18.ch1-7`）。每章一个分类，名称「第1章」…「第7章」（id `chapter:1`…`chapter:7`，kind=lesson，order=1..7）；词性已规范为中文（名词/代词/疑问词/连体词/感叹词/副词/动词1-3/连词）。每章生词数：`[26, 48, 40, 45, 48, 28, 41]`。旧 20 条示例问候已移除；`mergePack` 会清理本地残留的旧内置词/旧内置分类及其错题记录，保留用户自己加的词、分类和日期分类。
+- 词库范围（待用户确认）：图片里除「生词」外还有 [专] 专有名词 44 条、虚线以下表达/句型 35 条（含「～さん／～ちゃん／～君」等句型）。按用户先前“只收生词表”目前 pack **只收 276 条生词**；另外两块已 OCR，存在本地 `data/words/clean_ch*.json`（该目录已 gitignore，不进仓库），用户要的话可再加。
+- 图片来源与问题：用户桌面 `words/1..7.png`（实际是 WebP，已转 PNG 到 `data/words/word_*.png`，不进仓库），576px 宽截图、上有手写笔记（只提取印刷体）。**第5章原图缺少「水曜日」「木曜日」**（这两词在第3章）；第5章「午前／午後」原图还写了「エーエム(am)／ピーエム(pm)」的并列写法，目前只收主词条；已向用户说明。第2、4章各有一个「ええ」，保留为各自章节的词条。第7章原图动词是 ます 形，OCR 曾规范成字典形，已按图片改回（飲みます/買います/…/掃除します）。
+- tips：276 条全部由 `deepseek-v4-pro`（`--model deepseek-v4-pro`，非思考）生成并写进 pack.json。最初用“词源/谐音/联想”提示词试了 52 条，太牵强且容易编造，已全部废弃；现提示词要求“简短例句（日文+中文）+ 可选一句使用提示”，禁用词源/谐音/联想，总长 ≤85 字。人工通读后手动覆盖修正了 16 条（如 お母さん vs 母 的用法、飲みます 也用于吃药等）。276 条生成约 ¥0.43（约 ¥0.0015/条，空闲时段 v4-pro），另加试跑 <¥0.05。DeepSeek key 在 `japan/.secrets/deepseek_key.txt`（35 字节、sk- 开头，不进 git/前端），已验证可用。
+- AI 总结目前仍是占位卡片（临时错题本 / 总错题本各一处）。
 
 ## 功能与已定规则
 
@@ -69,7 +71,7 @@ scripts/
   smoke.mjs             Playwright 冒烟测试（需要本机 Chrome）
   smoke-perfect.mjs     全对流程冒烟：开心猫 + 纸屑 + 分数滚动到 10/10
 public/                 manifest、图标
-tests/core.test.ts      31 个单元测试
+tests/core.test.ts      33 个单元测试
 ```
 
 ## 本机命令
@@ -90,15 +92,16 @@ node scripts/smoke-perfect.mjs                # 全对流程冒烟（需先起 p
 
 Windows 上用 pnpm 时必须保持 `.npmrc` 里的 `node-linker=hoisted`（否则 Vite 8 / rolldown 的传递依赖在 Node 的 ESM 解析下找不到）；TypeScript 固定在 5.9（7 的 win32 原生包在此环境缺失）。不要随手升级/删掉 `.npmrc`。
 
-## 词库录入流程（计划）
+## 词库录入流程（已用于第1-7章，后续章节照此）
 
-1. 用户拍教材「生词表」页面 → 我识别成 `日文|假名|词性|中文` 行。
-2. 整理进 `src/data/pack.json`：每课一个分类 `lesson:1`…；示例问候语分类可整体移除；更新 `version`。
-3. 生成英文? 不需要；罗马音由 `kana` 自动生成。
-4. tips：写入 DeepSeek key 后运行 `node scripts/gen_tips.mjs --limit 20` 试量，再全量。key 放 `japan/.secrets/deepseek_key.txt`（已 gitignore，不进 `pack.json`，不打进前端）。
-5. 重新构建 → 部署；朋友端升级即带新词库，**不需要她导入**。她本地手动加的词和错题不会丢。
+1. 用户发图（桌面 `words/`）；实际是 WebP，先用 Pillow 转 PNG 存 `data/words/`（目录 gitignore）。
+2. OCR：本机 `.tools/ocr_words.py` 调 DeepSeek 视觉（`deepseek-flash`）生成 JSON 草稿 `data/words/ocr_N.json`。再用 `.tools/make_pack.py` 规范化：`kana（汉字）` 拆成 jp/kana、词性中文映射、第7章动词保留ます形、`いつ` 词性修正为疑问词。OCR 只作草稿，**已对照原图核对**（裁剪放大见 `data/words/crops/`）。
+3. `src/data/pack.json`：当前只收 `section=生词`；每章 `第N章` 分类 `chapter:N`；`version` 更新（当前 `2026-12-18.ch1-7`）。用户自己的词和分类不会被动；被新版本移除的内置词/内置分类会被 `mergePack` 清掉（含其错题记录）。
+4. tips：运行 `node scripts/gen_tips.mjs --model deepseek-v4-pro`（默认只补空 tips；`--refresh` 重做；`--limit N` 限量）。key 读 `.secrets/deepseek_key.txt`。**别再用“词源/谐音/联想”提示词**，现用“例句+中文+可选提示”模板，输出更稳。
+5. 构建并部署：本机 `bash .tools/deploy-pages.sh`（tsc + build → 同步 dist 到 `.deploy/gh-pages-repo` → push `gh-pages` → 等 Pages build）。源码 commit 后 `git push origin main`。朋友打开新版本即带新词库，不需要她导入。
+6. 第8章及以后：同流程，新增分类 `chapter:8`/「第8章」，更新 version；demo 问候不会回来。
 
-tips 脚本要点：模型 `deepseek-flash`，`thinking: { type: 'disabled' }`（否则输出 token 大增），并发默认 3，每成功一条立即写回 `pack.json`，支持中断续跑；`--refresh` 重做全部，`--limit N` 限量。按官方价格（截至 2026-12）：空闲 输入 1 元/百万、输出 4 元/百万；高峰（工作日 9–12、14–18）翻倍；1400 词全量大约 ¥2 左右（空闲，非思考，250 token/条输出量级）。
+tips 脚本要点（2026-12 官方价格）：`thinking: { type: 'disabled' }`，并发 3，每成功一条立即写回，支持中断续跑。空闲时段（工作日 12–14、18–次日 9 及周末/节假日）价格：`deepseek-flash` 缓存命中输入 0.02、未命中 1、输出 4 元/百万；`deepseek-v4-pro` 0.15 / 4.5 / 13.5；高峰（工作日 9–12、14–18）为 2 倍。当前实测 276 条用 v4-pro 约 ¥0.43。
 
 ## 引入 AI 总结时（待定）
 
@@ -129,7 +132,7 @@ tips 脚本要点：模型 `deepseek-flash`，`thinking: { type: 'disabled' }`�
 
 ## 待办
 
-- 收到教材照片后制作真实词库替换示例数据。
-- 再用 DeepSeek 生成真实词库的 tips（key 已就绪并验证可用；示例 20 条已有手写 tips）。
+- 等用户确认：① 是否把专有名词（44 条）和表达/句型（35 条）加入刷题；② 第5章是否补上「水曜日」「木曜日」；③ 第5章「午前／午後」是否收录「エーエム(am)／ピーエム(pm)」并列写法。
+- 等用户发第 8 章及以后的生词表图片，按同流程追加。
 - 总结方式定了以后接入 AI 总结。
-- 真机浏览器已打开并确认效果；完整的 iPhone PWA 安装/离线/发音音质还需用户在自己的手机上逐项确认。
+- 真机 iPhone 的 PWA 安装/离线/发音音质待用户逐项确认。

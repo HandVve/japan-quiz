@@ -33,10 +33,23 @@ export function choiceLabel(w: Word, direction: QuizDirection): string {
   return direction === 'jp-zh' ? w.zh : displayJp(w);
 }
 
-/** 填空题接受哪些写法：汉字写法和假名写法都算对，其余严格按词库 */
+/**
+ * 填空题接受哪些写法：汉字写法和假名写法都算对，其余严格按词库。
+ * 词条本身带并列写法（如「じゃあ／では」）时，任意一个并列写法也算对。
+ */
 export function acceptedAnswers(w: Word): string[] {
-  const arr = [w.jp, w.kana].map((s) => (s ?? '').trim()).filter(Boolean);
-  return Array.from(new Set(arr));
+  const raw = [w.jp, w.kana].map((s) => (s ?? '').trim()).filter(Boolean);
+  const out = new Set<string>();
+  for (const s of raw) {
+    out.add(s);
+    if (/[\/／]/.test(s)) {
+      for (const part of s.split(/[\/／]/)) {
+        const t = part.trim();
+        if (t) out.add(t);
+      }
+    }
+  }
+  return Array.from(out);
 }
 
 /** 只做无害的规范化：全角/半角统一、去空白、忽略英文大小写；不做任何近似纠错 */

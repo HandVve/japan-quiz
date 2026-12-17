@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import packJson from '../src/data/pack.json';
 import { parseImportText } from '../src/lib/importWords';
 import {
+  acceptedAnswers,
   advanceSession,
   answerCurrent,
   buildOptionIds,
@@ -110,6 +111,14 @@ describe('填空题判定', () => {
 
   it('规范化函数', () => {
     expect(normalizeAnswer(' ＡＢＣ ')).toBe('abc');
+  });
+
+  it('并列写法的词条接受其中任意一个', () => {
+    const w = makeWord('w', 'じゃあ／では', 'じゃあ／では', '连词', '那么');
+    expect(acceptedAnswers(w)).toEqual(expect.arrayContaining(['じゃあ／では', 'じゃあ', 'では']));
+    expect(isBlankCorrect('じゃあ', w)).toBe(true);
+    expect(isBlankCorrect('では', w)).toBe(true);
+    expect(isBlankCorrect('じゃあでは', w)).toBe(false);
   });
 });
 
@@ -343,29 +352,97 @@ describe('整轮刷题', () => {
 });
 
 describe('词库与分类', () => {
-  it('示例词库包含 20 条日常问候', () => {
+  it('教材词库包含 7 章 276 条生词', () => {
     const pack = packJson as unknown as Pack;
-    expect(pack.words).toHaveLength(20);
-    expect(pack.categories).toHaveLength(1);
-    expect(pack.words.every((w) => w.pos === '问候语')).toBe(true);
+    expect(pack.words).toHaveLength(276);
+    expect(pack.categories.map((c) => c.name)).toEqual([
+      '第1章',
+      '第2章',
+      '第3章',
+      '第4章',
+      '第5章',
+      '第6章',
+      '第7章',
+    ]);
+    const counts = pack.categories.map(
+      (c) => pack.words.filter((w) => (w.categories ?? []).includes(c.id)).length,
+    );
+    expect(counts).toEqual([26, 48, 40, 45, 48, 28, 41]);
+    expect(pack.words.some((w) => w.pos === '专有名词' || w.pos === '表达')).toBe(false);
+    expect(pack.words.every((w) => w.jp && w.kana && w.zh && w.pos)).toBe(true);
+    expect(pack.words.every((w) => w.tips && w.tips.length > 5)).toBe(true);
+    expect(new Set(pack.words.map((w) => w.id)).size).toBe(276);
+    // 第 7 章动词按图片保留ます形
+    const drink = pack.words.find((w) => w.kana === 'のみます');
+    expect(drink).toMatchObject({ jp: '飲みます', pos: '动词1' });
   });
 
   it('合并内置词库：只加一次，删除的内置词不再出现', () => {
     const pack = packJson as unknown as Pack;
+    const totalWords = pack.words.length;
+    const totalCats = pack.categories.length;
     let state = mergePack(emptyState(), pack);
-    expect(state.words).toHaveLength(20);
-    expect(state.categories).toHaveLength(1);
+    expect(state.words).toHaveLength(totalWords);
+    expect(state.categories).toHaveLength(totalCats);
     const same = mergePack(state, pack);
     expect(same).toBe(state);
     state = mergePack(state, { ...pack, version: 'v2' });
-    expect(state.words).toHaveLength(20);
+    expect(state.words).toHaveLength(totalWords);
 
     const target = state.words[0].id;
     deleteWordFromDraft(state, target);
-    expect(state.words).toHaveLength(19);
+    expect(state.words).toHaveLength(totalWords - 1);
     const refreshed = mergePack(state, { ...pack, version: 'v3' });
-    expect(refreshed.words).toHaveLength(19);
+    expect(refreshed.words).toHaveLength(totalWords - 1);
     expect(refreshed.words.some((w) => w.id === target)).toBe(false);
+  });
+
+  it('词库更新时清掉不再存在的外置内置词/课程分类，保留用户数据', () => {
+    const oldPack: Pack = {
+      version: 'old',
+      categories: [{ id: 'lesson:demo', name: '示例', kind: 'lesson', order: 0 }],
+      words: [
+        { id: 'demo-1', jp: 'おはよう', kana: 'おはよう', pos: '问候语', zh: '早上好', categories: ['lesson:demo'] },
+        { id: 'demo-2', jp: 'こんにちは', kana: 'こんにちは', pos: '问候语', zh: '你好', categories: ['lesson:demo'] },
+      ],
+    };
+    const newPack: Pack = {
+      version: 'new',
+      categories: [{ id: 'chapter:1', name: '第1章', kind: 'lesson', order: 1 }],
+      words: [
+        { id: 'ch1-001', jp: '学生', kana: 'がくせい', pos: '名词', zh: '学生', categories: ['chapter:1'] },
+      ],
+    };
+    const state = mergePack(emptyState(), oldPack);
+    addWordToDraft(state, { jp: '猫', kana: 'ねこ', pos: '名词', zh: '猫' });
+    state.categories.push({ id: 'cat:x', name: '我的分类', kind: 'manual', createdAt: 1 });
+    state.words[0].categories.push('cat:x');
+    state.tempWrong['lesson:demo'] = { 'demo-1': { wordId: 'demo-1', count: 2, lastWrongAt: 1 } };
+    state.bigWrong['demo-1'] = { wordId: 'demo-1', count: 2, lastWrongAt: 1 };
+    state.session = {
+      id: 's',
+      scope: { kind: 'category', categoryId: 'lesson:demo' },
+      config: { direction: 'zh-jp', mode: 'blank', count: 5 },
+      questions: [{ wordId: 'demo-1', direction: 'zh-jp', mode: 'blank' }],
+      index: 0,
+      answers: [null],
+      finished: false,
+      startedAt: 0,
+    };
+
+    const next = mergePack(state, newPack);
+    expect(next.words.some((w) => w.id === 'demo-1')).toBe(false);
+    expect(next.words.some((w) => w.id === 'demo-2')).toBe(false);
+    expect(next.categories.some((c) => c.id === 'lesson:demo')).toBe(false);
+    expect(next.tempWrong['lesson:demo']).toBeUndefined();
+    expect(next.bigWrong['demo-1']).toBeUndefined();
+    expect(next.session).toBeNull();
+    // 用户自己的词、分类和日期分类都保留
+    expect(next.words.some((w) => w.jp === '猫')).toBe(true);
+    expect(next.categories.some((c) => c.id === 'cat:x')).toBe(true);
+    expect(next.categories.some((c) => c.id === 'chapter:1')).toBe(true);
+    expect(next.words.some((w) => w.id === 'ch1-001')).toBe(true);
+    expect(next.words.find((w) => w.jp === '学生')!.categories).toEqual(['chapter:1']);
   });
 
   it('新增用户词自动进入日期分类，并能额外归类', () => {

@@ -37,13 +37,17 @@ const REFRESH = hasFlag('--refresh');
 const DRY_RUN = hasFlag('--dry-run');
 const CONCURRENCY = Math.min(8, Math.max(1, Number(getArg('--concurrency') || '3')));
 const API_URL = 'https://api.deepseek.com/chat/completions';
-const MAX_OUTPUT = 260;
+const MAX_OUTPUT = 320;
 
-const SYSTEM_PROMPT = `你是一位耐心的日语入门老师，为一个学日语的中国学生写单词「记忆小贴士」。
-只输出一条小贴士，不要标题、不要列表、不要 Markdown，不超过 90 个汉字。
-可以灵活使用：联想、谐音、拆词/字源、容易混淆的词对比、一个简短例句（附中文翻译）等。
-要求具体、自然、真的能帮助记忆；不要复述题目格式；不要编造读音或语法；不确定时宁可用更稳妥的提示。
-如果这个词组是寒暄/固定表达，优先说明它的使用场合。`;
+const SYSTEM_PROMPT = `你是一位日语入门老师。请为给定单词写一条用于刷题 App 的「记忆小贴士」。
+规则：
+1. 写一个非常简短的日文例句，并附中文翻译；例句必须自然、正确，并包含目标词（可以用礼貌形或活用形）。
+2. 例句只使用最基础的词汇和语法（N5 水平），长度控制在 6–16 个日文字符，宁短勿长。
+3. 可以再补一句不超过 20 个汉字的使用提示（使用场合、常见搭配、与近义词的区别）；没有把握就不写。
+4. 禁止写词源、拆字、谐音、联想、口诀；禁止编造读音规则；不确定的读音、词性、用法或说法一律不写。
+5. 只输出一行最终内容，格式为：
+   例句：<日文例句>（<中文翻译>） 提示：<可选提示，没有就省略整个“提示：”部分>
+不要标题、编号、列表、Markdown 或额外解释；总长度不超过 85 个汉字。`;
 
 function readKey() {
   if (process.env.DEEPSEEK_API_KEY) return process.env.DEEPSEEK_API_KEY.trim();
@@ -84,7 +88,7 @@ async function generateTip(word, apiKey) {
         { role: 'user', content: userPrompt },
       ],
       thinking: { type: 'disabled' },
-      temperature: 0.7,
+      temperature: 0.4,
       max_tokens: MAX_OUTPUT,
       stream: false,
     }),
@@ -99,7 +103,20 @@ async function generateTip(word, apiKey) {
   const data = await res.json();
   const text = (data?.choices?.[0]?.message?.content || '').trim();
   if (!text) throw new Error('返回了空内容');
-  const cleaned = text.replace(/^[「『"“]/, '').replace(/[」』"”]$/, '').replace(/\s+/g, ' ').trim();
+  let cleaned = text.replace(/\s+/g, ' ').trim();
+  // 只有整条内容被一对引号包住时才去掉外层引号，避免误删句首的「
+  const quotePairs = [
+    ['「', '」'],
+    ['『', '』'],
+    ['“', '”'],
+    ['"', '"'],
+  ];
+  for (const [left, right] of quotePairs) {
+    if (cleaned.length > 2 && cleaned.startsWith(left) && cleaned.endsWith(right)) {
+      cleaned = cleaned.slice(1, -1).trim();
+      break;
+    }
+  }
   return { tip: cleaned.slice(0, 180), usage: data.usage || {} };
 }
 
@@ -113,17 +130,22 @@ function isPeakNow(d = new Date()) {
   );
 }
 
+// 官方价格（元 / 百万 tokens，空闲时段；高峰是空闲的 2 倍）
+const MODEL_PRICES = {
+  'deepseek-flash': { hit: 0.02, miss: 1, out: 4 },
+  'deepseek-v4-pro': { hit: 0.15, miss: 4.5, out: 13.5 },
+};
+
 function estimateCost(usage) {
-  // deepseek-flash 官方价格（元 / 百万 tokens），高峰是空闲的 2 倍
   const peak = isPeakNow();
+  const price = MODEL_PRICES[MODEL] || MODEL_PRICES['deepseek-flash'];
   const inMiss = Number(usage.prompt_cache_miss_tokens ?? usage.prompt_tokens ?? 0);
   const inHit = Number(usage.prompt_cache_hit_tokens ?? 0);
   const out = Number(usage.completion_tokens ?? 0);
   const mult = peak ? 2 : 1;
   return {
     peak,
-    cost:
-      (inMiss * 1 * mult + inHit * 0.02 * mult + out * 4 * mult) / 1_000_000,
+    cost: (inMiss * price.miss * mult + inHit * price.hit * mult + out * price.out * mult) / 1_000_000,
   };
 }
 

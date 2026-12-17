@@ -34,11 +34,14 @@ export function WordsPage() {
 
   const matched = useMemo(() => {
     const kw = keyword.trim().toLowerCase();
-    return state.words.filter((w) => {
-      if (filter !== 'all' && !w.categories.includes(filter)) return false;
-      if (!kw) return true;
-      return `${w.jp} ${w.kana} ${w.zh} ${w.pos}`.toLowerCase().includes(kw);
-    });
+    // 用户新加的词（createdAt > 0）排在最前、最新的最上面；内置词 createdAt=0，保持原顺序
+    return state.words
+      .filter((w) => {
+        if (filter !== 'all' && !w.categories.includes(filter)) return false;
+        if (!kw) return true;
+        return `${w.jp} ${w.kana} ${w.zh} ${w.pos}`.toLowerCase().includes(kw);
+      })
+      .sort((a, b) => b.createdAt - a.createdAt);
   }, [state.words, keyword, filter]);
 
   const activeCount = matched.filter((w) => !w.masteredAt).length;
