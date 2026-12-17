@@ -1,6 +1,6 @@
 /* 自动生成，请勿手动修改 */
-const VERSION = "f279f3f0cd61";
-const PRECACHE = ["./apple-touch-icon.png","./assets/index-DSxMllMs.css","./assets/index-unxura4V.js","./favicon-64.png","./icon-192.png","./icon-512.png","./index.html","./manifest.webmanifest"];
+const VERSION = "7c69cbcca616";
+const PRECACHE = ["./apple-touch-icon.png","./assets/index-DSxMllMs.css","./assets/index-ooz5jNps.js","./favicon-64.png","./icon-192.png","./icon-512.png","./index.html","./manifest.webmanifest"];
 const INDEX = new URL('./index.html', self.location.href).href;
 
 self.addEventListener('install', (event) => {
