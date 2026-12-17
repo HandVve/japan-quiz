@@ -1,0 +1,32 @@
+{
+  "name": "japan-quiz",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "vitest run",
+    "gen:tips": "node scripts/gen_tips.mjs"
+  },
+  "dependencies": {
+    "react": "latest",
+    "react-dom": "latest"
+  },
+  "devDependencies": {
+    "@types/node": "latest",
+    "@types/react": "latest",
+    "@types/react-dom": "latest",
+    "@vitejs/plugin-react": "latest",
+    "lightningcss": "^1.33.0",
+    "picomatch": "^4.0.7",
+    "playwright-core": "latest",
+    "postcss": "^8.5.35",
+    "rolldown": "~1.5.1",
+    "tinyglobby": "^0.2.17",
+    "typescript": "~5.9.3",
+    "vite": "latest",
+    "vitest": "latest"
+  }
+}
