@@ -352,9 +352,9 @@ describe('整轮刷题', () => {
 });
 
 describe('词库与分类', () => {
-  it('教材词库包含 7 章 276 条生词', () => {
+  it('教材词库包含 9 章 391 条生词', () => {
     const pack = packJson as unknown as Pack;
-    expect(pack.words).toHaveLength(276);
+    expect(pack.words).toHaveLength(391);
     expect(pack.categories.map((c) => c.name)).toEqual([
       '第1章',
       '第2章',
@@ -363,15 +363,17 @@ describe('词库与分类', () => {
       '第5章',
       '第6章',
       '第7章',
+      '第8章',
+      '第9章',
     ]);
     const counts = pack.categories.map(
       (c) => pack.words.filter((w) => (w.categories ?? []).includes(c.id)).length,
     );
-    expect(counts).toEqual([26, 48, 40, 45, 48, 28, 41]);
+    expect(counts).toEqual([26, 48, 40, 45, 48, 28, 41, 48, 67]);
     expect(pack.words.some((w) => w.pos === '专有名词' || w.pos === '表达')).toBe(false);
     expect(pack.words.every((w) => w.jp && w.kana && w.zh && w.pos)).toBe(true);
     expect(pack.words.every((w) => w.tips && w.tips.length > 5)).toBe(true);
-    expect(new Set(pack.words.map((w) => w.id)).size).toBe(276);
+    expect(new Set(pack.words.map((w) => w.id)).size).toBe(391);
     // 第 7 章动词按图片保留ます形
     const drink = pack.words.find((w) => w.kana === 'のみます');
     expect(drink).toMatchObject({ jp: '飲みます', pos: '动词1' });
@@ -454,7 +456,7 @@ describe('词库与分类', () => {
     expect(state.words[0].categories).toEqual(['date:2026-12-18']);
 
     state.categories.push({ id: 'cat:x', name: '动物', kind: 'manual', createdAt: 1 });
-    addWordToDraft(state, { jp: '犬', kana: 'いぬ', pos: '名词', zh: '狗' }, ['cat:x']);
+    addWordToDraft(state, { jp: '犬', kana: 'いぬ', pos: '名词', zh: '狗' }, ['cat:x'], new Date(2026, 11, 18));
     expect(state.words[1].categories).toContain('cat:x');
     expect(state.words[1].categories).toContain('date:2026-12-18');
   });
